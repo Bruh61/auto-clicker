@@ -71,6 +71,17 @@ Die portable Version entpacken und `AdvancedAutoClicker.exe` starten. Visual Stu
 
 **Datenablage:** Liegt `portable.txt` neben der exe, landen Einstellungen, Profile und Logs im Unterordner `Data`. Sonst liegen sie unter `%APPDATA%\AdvancedAutoClicker`.
 
+## Direkt aus dem Repository starten
+
+Doppelklick auf **`Start-AutoClicker.cmd`** im Hauptordner. Alternativ in PowerShell:
+
+```powershell
+.\Start-AutoClicker.cmd          # baut bei Bedarf (Release) und startet
+.uild\start.ps1 -NoBuild       # startet den zuletzt gebauten Stand ohne Build
+```
+
+Das Skript benötigt das .NET 10 SDK. Fehlt es, startet es stattdessen die portable Version aus `artifacts\portable`, falls vorhanden.
+
 ## Schnellstart
 
 1. **Click Engine:** Stufe und Rate wählen, Maustaste und Modus festlegen.
