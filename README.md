@@ -77,7 +77,7 @@ Doppelklick auf **`Start-AutoClicker.cmd`** im Hauptordner. Alternativ in PowerS
 
 ```powershell
 .\Start-AutoClicker.cmd          # baut bei Bedarf (Release) und startet
-.uild\start.ps1 -NoBuild       # startet den zuletzt gebauten Stand ohne Build
+.\build\start.ps1 -NoBuild       # startet den zuletzt gebauten Stand ohne Build
 ```
 
 Das Skript benötigt das .NET 10 SDK. Fehlt es, startet es stattdessen die portable Version aus `artifacts\portable`, falls vorhanden.
