@@ -1,0 +1,141 @@
+using System.Runtime.InteropServices;
+using AutoClicker.Core.Abstractions;
+using AutoClicker.WindowsIntegration.Native;
+using AutoClicker.WindowsIntegration.Windows;
+using static AutoClicker.WindowsIntegration.Native.NativeMethods;
+
+namespace AutoClicker.WindowsIntegration.Input;
+
+/// <summary>
+/// Global Mode: real system input through <c>SendInput</c>. Clicks land wherever the system cursor is (or at a fixed
+/// position the cursor is moved to). This is indistinguishable from the physical mouse for most applications, but it
+/// means the user's mouse is NOT independent while the engine runs.
+/// </summary>
+public sealed class GlobalInputProvider : IInputProvider
+{
+    /// <summary>Marker in dwExtraInfo so our own hooks can recognise injected events.</summary>
+    public static readonly nuint InjectionSignature = 0x4143_4C4B; // "ACLK"
+
+    private readonly PixelPoint? _fixedPosition;
+    private readonly bool _failSafe;
+    private readonly bool _skipOwnWindows;
+    private readonly int _failSafeDistance;
+    private PixelPoint? _lastPlaced;
+
+    /// <param name="fixedPosition">Screen position (physical pixels) to click at; null = current cursor position.</param>
+    /// <param name="failSafe">With a fixed position: stop when the user moves the mouse away from it.</param>
+    /// <param name="skipOwnWindows">Do not click while the cursor is over a window of this process (e.g. the Stop button).</param>
+    public GlobalInputProvider(PixelPoint? fixedPosition, bool failSafe, bool skipOwnWindows, int failSafeDistance = 24)
+    {
+        _fixedPosition = fixedPosition;
+        _failSafe = failSafe;
+        _skipOwnWindows = skipOwnWindows;
+        _failSafeDistance = failSafeDistance;
+    }
+
+    public string Name => "SendInput";
+
+    public string? LastError { get; private set; }
+
+    public void Prepare()
+    {
+        if (_fixedPosition is { } p)
+        {
+            var left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            var top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            var width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            var height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+            if (p.X < left || p.Y < top || p.X >= left + width || p.Y >= top + height)
+            {
+                throw new InputPreparationException($"Fixed position {p} is outside the virtual screen.");
+            }
+        }
+    }
+
+    public ClickStatus Click(MouseButton button)
+    {
+        var status = PrepareCursor();
+        if (status != ClickStatus.Ok) return status;
+        var (down, up) = Flags(button);
+        return Send(down, up);
+    }
+
+    public ClickStatus Press(MouseButton button)
+    {
+        var status = PrepareCursor();
+        if (status != ClickStatus.Ok) return status;
+        return Send(Flags(button).Down, 0);
+    }
+
+    public ClickStatus Release(MouseButton button) => Send(Flags(button).Up, 0);
+
+    public InputHealth CheckHealth() => InputHealth.Healthy;
+
+    public void Dispose()
+    {
+    }
+
+    private ClickStatus PrepareCursor()
+    {
+        if (_fixedPosition is { } target)
+        {
+            GetCursorPos(out var current);
+            if (_failSafe && _lastPlaced is { } last &&
+                (Math.Abs(current.X - last.X) > _failSafeDistance || Math.Abs(current.Y - last.Y) > _failSafeDistance))
+            {
+                LastError = "Mouse moved by the user (fail-safe).";
+                return ClickStatus.UserAborted;
+            }
+
+            if (current.X != target.X || current.Y != target.Y)
+            {
+                if (!SetCursorPos(target.X, target.Y))
+                {
+                    LastError = $"SetCursorPos failed ({Marshal.GetLastPInvokeError()}).";
+                    return ClickStatus.Failed;
+                }
+            }
+
+            _lastPlaced = target;
+        }
+
+        if (_skipOwnWindows)
+        {
+            GetCursorPos(out var p);
+            if (WindowManager.BelongsToCurrentProcess(WindowManager.GetRootWindowFromPoint(new PixelPoint(p.X, p.Y))))
+            {
+                return ClickStatus.Skipped;
+            }
+        }
+
+        return ClickStatus.Ok;
+    }
+
+    private unsafe ClickStatus Send(uint first, uint second)
+    {
+        var inputs = stackalloc INPUT[2];
+        var count = 0u;
+        inputs[count++] = MouseInput(first);
+        if (second != 0) inputs[count++] = MouseInput(second);
+
+        var sent = SendInput(count, inputs, sizeof(INPUT));
+        if (sent == count) return ClickStatus.Ok;
+
+        // Note: when UIPI blocks the input (elevated foreground window) Windows does not report it.
+        LastError = $"SendInput inserted {sent}/{count} events (error {Marshal.GetLastPInvokeError()}).";
+        return ClickStatus.Failed;
+    }
+
+    private static INPUT MouseInput(uint flags) => new()
+    {
+        type = INPUT_MOUSE,
+        mi = new MOUSEINPUT { dwFlags = flags, dwExtraInfo = InjectionSignature },
+    };
+
+    private static (uint Down, uint Up) Flags(MouseButton button) => button switch
+    {
+        MouseButton.Right => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+        MouseButton.Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+        _ => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+    };
+}

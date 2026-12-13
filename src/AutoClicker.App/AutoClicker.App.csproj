@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>AutoClicker.App</RootNamespace>
+    <AssemblyName>AdvancedAutoClicker</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AutoClicker.Core\AutoClicker.Core.csproj" />
+    <ProjectReference Include="..\AutoClicker.Infrastructure\AutoClicker.Infrastructure.csproj" />
+    <ProjectReference Include="..\AutoClicker.WindowsIntegration\AutoClicker.WindowsIntegration.csproj" />
+  </ItemGroup>
+</Project>

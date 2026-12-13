@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AutoClicker.App/AutoClicker.App.csproj" />
+    <Project Path="src/AutoClicker.Core/AutoClicker.Core.csproj" />
+    <Project Path="src/AutoClicker.Infrastructure/AutoClicker.Infrastructure.csproj" />
+    <Project Path="src/AutoClicker.WindowsIntegration/AutoClicker.WindowsIntegration.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoClicker.Core.Tests/AutoClicker.Core.Tests.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="tests/AutoClicker.WindowsIntegration.Tests/AutoClicker.WindowsIntegration.Tests.csproj">
+      <Platform Project="x64" />
+    </Project>
+  </Folder>
+</Solution>

@@ -1,0 +1,303 @@
+<UserControl x:Class="AutoClicker.App.Views.EngineView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:l="clr-namespace:AutoClicker.App.Localization"
+             xmlns:vm="clr-namespace:AutoClicker.App.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:EngineViewModel}"
+             Style="{StaticResource PageView}">
+    <UserControl.Resources>
+        <!-- One setting: title + description left, control right -->
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+        <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="RowHint" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="Margin" Value="0,3,24,0" />
+        </Style>
+        <Style x:Key="Divider" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Margin" Value="0,2,0,18" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,0,32,28">
+
+            <!-- ===================================== Speed -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,16">
+                        <Path Data="{StaticResource IconSpeed}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                        <TextBlock Text="{l:Tr Engine.SpeedTier}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Tiers}" Margin="0,0,-10,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TierOption}">
+                                <RadioButton Style="{StaticResource TierTile}" GroupName="EngineTier" IsChecked="{Binding IsSelected}"
+                                             AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" />
+                                        <TextBlock Text="{Binding Range}" Style="{StaticResource Hint}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Tier slider -->
+                    <Grid Margin="0,8,0,0" Visibility="{Binding IsCustomTier, Converter={StaticResource BoolVisInv}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{l:Tr Engine.TierRate}" Style="{StaticResource RowTitle}" />
+                            <Slider Minimum="{Binding TierMin}" Maximum="{Binding TierMax}" Value="{Binding TierCps}" Margin="0,10,0,0"
+                                    SmallChange="1" LargeChange="5" AutomationProperties.AutomationId="TierSlider" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <TextBox Style="{StaticResource NumberBox}" Width="90" Text="{Binding TierCps, UpdateSourceTrigger=LostFocus, StringFormat=0.#}" />
+                            <TextBlock Text="CPS" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Custom -->
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding IsCustomTier, Converter={StaticResource BoolVis}}">
+                        <Border Style="{StaticResource SegmentHost}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Engine.ByCps}" GroupName="CustomMode"
+                                             IsChecked="{Binding CustomMode, Converter={StaticResource EnumEq}, ConverterParameter=ClicksPerSecond}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Engine.ByInterval}" GroupName="CustomMode"
+                                             IsChecked="{Binding CustomMode, Converter={StaticResource EnumEq}, ConverterParameter=Interval}" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0"
+                                    Visibility="{Binding CustomMode, Converter={StaticResource EnumVis}, ConverterParameter=ClicksPerSecond}">
+                            <TextBox Style="{StaticResource NumberBox}" Text="{Binding CustomCps, UpdateSourceTrigger=LostFocus, StringFormat=0.###}"
+                                     AutomationProperties.AutomationId="CustomCps" />
+                            <TextBlock Text="{l:Tr Engine.CpsUnit}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0"
+                                    Visibility="{Binding CustomMode, Converter={StaticResource EnumVis}, ConverterParameter=Interval}">
+                            <TextBox Style="{StaticResource NumberBox}" Width="90" Text="{Binding IntervalMilliseconds, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="ms" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,16,0" />
+                            <TextBox Style="{StaticResource NumberBox}" Width="80" Text="{Binding IntervalMicroseconds, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="µs" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="{l:Tr Engine.CustomHint}" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource InfoCallout}" Margin="0,16,0,0">
+                        <DockPanel>
+                            <Path Data="{StaticResource IconInfo}" Fill="{StaticResource AccentBrush}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,10,0" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" AutomationProperties.AutomationId="EngineSummary" />
+                                <TextBlock Text="{l:Tr Engine.TargetDisclaimer}" Style="{StaticResource Hint}" Margin="0,3,0,0" />
+                                <TextBlock Text="{l:Tr Engine.CeilingActive}" Style="{StaticResource Hint}" Foreground="{StaticResource WarningBrush}" Margin="0,3,0,0"
+                                           Visibility="{Binding IsAboveCeiling, Converter={StaticResource BoolVis}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- ===================================== Clicking -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{l:Tr Engine.ClickSection}" Style="{StaticResource CardTitle}" Margin="0,0,0,18" />
+
+                        <TextBlock Text="{l:Tr Engine.Mode}" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="{l:Tr Engine.ModeHint}" Style="{StaticResource RowHint}" />
+                        <Border Style="{StaticResource SegmentHost}" Margin="0,8,0,18">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Mode.Global}" GroupName="EngMode"
+                                             IsChecked="{Binding InputMode, Converter={StaticResource EnumEq}, ConverterParameter=Global}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Mode.Window}" GroupName="EngMode"
+                                             IsChecked="{Binding InputMode, Converter={StaticResource EnumEq}, ConverterParameter=Window}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{l:Tr Engine.Button}" Style="{StaticResource RowTitle}" />
+                        <Border Style="{StaticResource SegmentHost}" Margin="0,8,0,18">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Button.Left}" GroupName="EngBtn"
+                                             IsChecked="{Binding Button, Converter={StaticResource EnumEq}, ConverterParameter=Left}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Button.Middle}" GroupName="EngBtn"
+                                             IsChecked="{Binding Button, Converter={StaticResource EnumEq}, ConverterParameter=Middle}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Button.Right}" GroupName="EngBtn"
+                                             IsChecked="{Binding Button, Converter={StaticResource EnumEq}, ConverterParameter=Right}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{l:Tr Engine.Activation}" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="{l:Tr Engine.ActivationHint}" Style="{StaticResource RowHint}" />
+                        <Border Style="{StaticResource SegmentHost}" Margin="0,8,0,18">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Activation.Toggle}" GroupName="EngAct"
+                                             IsChecked="{Binding Activation, Converter={StaticResource EnumEq}, ConverterParameter=Toggle}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{l:Tr Activation.Hold}" GroupName="EngAct"
+                                             IsChecked="{Binding Activation, Converter={StaticResource EnumEq}, ConverterParameter=Hold}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Divider}" />
+
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Engine.Hold}" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{l:Tr Engine.HoldHint}" Style="{StaticResource RowHint}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox Style="{StaticResource NumberBox}" Width="90" Text="{Binding HoldDurationMs, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" />
+                                <TextBlock Text="ms" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Engine.MaxCps}" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{l:Tr Engine.MaxCpsHint}" Style="{StaticResource RowHint}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox Style="{StaticResource NumberBox}" Width="90" Text="{Binding MaxCps, UpdateSourceTrigger=LostFocus, StringFormat=0.#}" />
+                                <TextBlock Text="CPS" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RandomizeInterval}">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Engine.Random}" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{l:Tr Engine.RandomHint}" Style="{StaticResource RowHint}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <Grid Margin="0,10,0,0" IsEnabled="{Binding RandomizeInterval}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Slider Minimum="0" Maximum="50" Value="{Binding JitterPercent}" SmallChange="1" LargeChange="5" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource Mono}" VerticalAlignment="Center" Margin="14,0,0,0" MinWidth="44" TextAlignment="Right">
+                                <Run Text="±" /><Run Text="{Binding JitterPercent, Mode=OneWay}" /><Run Text=" %" />
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="2">
+                    <!-- ===================================== Limits -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:Tr Engine.LimitsSection}" Style="{StaticResource CardTitle}" Margin="0,0,0,18" />
+
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ClickLimitEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.ClickLimit}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.ClickLimitHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,18" IsEnabled="{Binding ClickLimitEnabled}">
+                                <TextBox Style="{StaticResource NumberBox}" Width="140" Text="{Binding ClickLimit, UpdateSourceTrigger=LostFocus}" />
+                                <TextBlock Text="{l:Tr Engine.ClicksUnit}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding TimeLimitEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.TimeLimit}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.TimeLimitHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,18" IsEnabled="{Binding TimeLimitEnabled}">
+                                <TextBox Style="{StaticResource NumberBox}" Width="140" Text="{Binding TimeLimitSeconds, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" />
+                                <TextBlock Text="{l:Tr Engine.SecondsUnit}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.StartDelay}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.StartDelayHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBox Style="{StaticResource NumberBox}" Width="90" Text="{Binding StartDelaySeconds, UpdateSourceTrigger=LostFocus, StringFormat=0.##}" />
+                                    <TextBlock Text="s" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ===================================== Global mode -->
+                    <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{l:Tr Engine.GlobalSection}" Style="{StaticResource CardTitle}" Margin="0,0,0,6" />
+                            <TextBlock Text="{l:Tr Dashboard.GlobalWarning}" Style="{StaticResource Hint}" Margin="0,0,0,18" />
+
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding FixedPositionEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.FixedPosition}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.FixedPositionHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,18" IsEnabled="{Binding FixedPositionEnabled}">
+                                <TextBlock Text="X" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox Style="{StaticResource NumberBox}" Width="80" Text="{Binding FixedX, UpdateSourceTrigger=LostFocus}" />
+                                <TextBlock Text="Y" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="14,0,8,0" />
+                                <TextBox Style="{StaticResource NumberBox}" Width="80" Text="{Binding FixedY, UpdateSourceTrigger=LostFocus}" />
+                                <Button Margin="14,0,0,0" Command="{Binding PickFixedPositionCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconTarget}" Width="14" Height="14" Stretch="Uniform" Fill="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="{l:Tr Action.Pick}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding FailSafeEnabled}" Margin="0,0,0,18">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.FailSafe}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.FailSafeHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                            </CheckBox>
+
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SkipOwnWindows}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Engine.SkipOwn}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{l:Tr Engine.SkipOwnHint}" Style="{StaticResource RowHint}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{l:Tr Engine.AppliesNextStart}" Style="{StaticResource Hint}" Margin="2,14,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
