@@ -1,0 +1,241 @@
+<UserControl x:Class="AutoClicker.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:l="clr-namespace:AutoClicker.App.Localization"
+             xmlns:c="clr-namespace:AutoClicker.App.Controls"
+             xmlns:vm="clr-namespace:AutoClicker.App.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
+             Style="{StaticResource PageView}">
+    <UserControl.Resources>
+        <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Desc" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="Margin" Value="0,3,24,0" />
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+        <Style x:Key="Item" TargetType="FrameworkElement">
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="32,0,32,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <!-- ===================================== Hotkeys -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource SectionHeader}">
+                            <Path Data="{StaticResource IconKeyboard}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="10,4" Content="{l:Tr Common.Defaults}" Command="{Binding ResetHotkeysCommand}" />
+                            <TextBlock Text="{l:Tr Settings.Hotkeys}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Hotkeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:HotkeyItem}">
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Title}" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Desc}" />
+                                            <Border Style="{StaticResource KindBadge}" Tag="{Binding StatusKind}" Margin="0,6,0,0">
+                                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource KindText}" Tag="{Binding StatusKind}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <c:HotkeyBox Grid.Column="1" Width="170" VerticalAlignment="Top" Hotkey="{Binding Hotkey}" FontFamily="{StaticResource MonoFont}"
+                                                     TextAlignment="Center" ToolTip="{l:Tr Hotkey.BoxTip}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{l:Tr Settings.HotkeyHelp}" Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ===================================== Performance -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource SectionHeader}">
+                            <Path Data="{StaticResource IconCpu}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="{l:Tr Settings.Performance}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBlock Text="{l:Tr Settings.Precision}" Style="{StaticResource Title}" />
+                        <TextBlock Text="{Binding SelectedPrecision.Description}" Style="{StaticResource Desc}" />
+                        <ComboBox ItemsSource="{Binding PrecisionOptions}" SelectedItem="{Binding SelectedPrecision}" Margin="0,8,0,18" Width="220" HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PrecisionOption}">
+                                    <TextBlock Text="{Binding Name}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LoadProtectionEnabled}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.LoadProtection}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.LoadProtectionHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <Grid Margin="0,0,0,18" IsEnabled="{Binding LoadProtectionEnabled}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{l:Tr Settings.CpuThreshold}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Slider Grid.Column="1" Minimum="50" Maximum="100" Value="{Binding CpuThresholdPercent}" SmallChange="1" LargeChange="5" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Mono}" VerticalAlignment="Center" Margin="14,0,0,0" MinWidth="42" TextAlignment="Right">
+                                <Run Text="{Binding CpuThresholdPercent, Mode=OneWay}" /><Run Text=" %" />
+                            </TextBlock>
+                        </Grid>
+
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding PauseOnUnresponsive}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.PauseUnresponsive}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.PauseUnresponsiveHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+
+                        <Grid Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.UnresponsiveStop}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.UnresponsiveStopHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox Style="{StaticResource NumberBox}" Width="70" Text="{Binding UnresponsiveStopSeconds, UpdateSourceTrigger=LostFocus}" />
+                                <TextBlock Text="s" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.MaxErrors}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.MaxErrorsHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Style="{StaticResource NumberBox}" Width="70" VerticalAlignment="Center" Text="{Binding MaxConsecutiveErrors, UpdateSourceTrigger=LostFocus}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <!-- ===================================== Interface -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource SectionHeader}">
+                            <Path Data="{StaticResource IconLanguage}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="{l:Tr Settings.Interface}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.Language}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.LanguageHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Width="150" VerticalAlignment="Center" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+                                      DisplayMemberPath="Name" AutomationProperties.AutomationId="LanguageBox" />
+                        </Grid>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MinimizeToTray}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.MinimizeToTray}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.MinimizeToTrayHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.CloseToTray}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.CloseToTrayHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartMinimized}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.StartMinimized}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.StartMinimizedHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlwaysOnTop}">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.AlwaysOnTop}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.AlwaysOnTopHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===================================== Window detection -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource SectionHeader}">
+                            <Path Data="{StaticResource IconWindow}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="{l:Tr Settings.Detection}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoReacquire}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.AutoReacquire}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.AutoReacquireHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding IncludeUntitled}" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.IncludeUntitled}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.IncludeUntitledHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding IncludeToolWindows}">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Settings.IncludeTool}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:Tr Settings.IncludeToolHint}" Style="{StaticResource Desc}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===================================== Data & about -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource SectionHeader}">
+                            <Path Data="{StaticResource IconInfo}" Fill="{StaticResource AccentBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="{l:Tr Settings.About}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource TextBrush}">
+                            <Run Text="Advanced Auto Clicker" FontWeight="SemiBold" /><Run Text="  v" /><Run Text="{Binding Version, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding Runtime}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14">
+                            <Run Text="{l:Tr Settings.DataPath}" /><Run Text=": " /><Run Text="{Binding DataPath, Mode=OneWay}" />
+                        </TextBlock>
+                        <WrapPanel>
+                            <Button Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,8" Content="{l:Tr Settings.OpenData}" />
+                            <Button Command="{Binding OpenLogsCommand}" Margin="0,0,8,8" Content="{l:Tr Settings.OpenLogs}" />
+                            <Button Style="{StaticResource DangerButton}" Command="{Binding ResetCommand}" Margin="0,0,8,8" Content="{l:Tr Settings.Reset}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
