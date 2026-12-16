@@ -4,13 +4,14 @@ Dieses Dokument beschreibt ehrlich, was Advanced Auto Clicker **nicht** leisten 
 
 ## 1. Window Mode (Klicks im Hintergrund)
 
-Window Mode klickt in ein bestimmtes Fenster, ohne den echten Mauszeiger zu bewegen. Dafür gibt es unter Windows keine offizielle Schnittstelle, die mit jeder Anwendung funktioniert. Das Programm bietet drei Zustellmethoden an:
+Window Mode klickt in ein bestimmtes Fenster, ohne den echten Mauszeiger zu bewegen. Dafür gibt es unter Windows keine offizielle Schnittstelle, die mit jeder Anwendung funktioniert. Das Programm bietet vier Zustellmethoden an. Die ersten drei arbeiten im Hintergrund, die vierte nutzt die echte Maus:
 
 | Methode | Technik | Funktioniert gut mit | Funktioniert nicht oder nur eingeschränkt mit |
 | --- | --- | --- | --- |
 | Fensternachrichten (asynchron) | `PostMessage` mit `WM_MOUSEMOVE` / `WM_xBUTTONDOWN` / `WM_xBUTTONUP` an das tiefste Kindfenster unter dem Klickpunkt | Klassische Win32-, WinForms-, MFC- und Delphi-Programme, viele Tools und Editoren | Spiele, DirectX/OpenGL/Vulkan, Raw-Input-Anwendungen, viele Chromium-/Electron-Apps, UWP |
 | Fensternachrichten (synchron) | `SendMessageTimeout` (wartet, bis das Ziel die Nachricht verarbeitet hat) | Wie oben, mit Rückmeldung bei hängenden Zielen | Wie oben; bei hohen Raten durch das Ziel gebremst |
 | UI Automation | `InvokePattern`, `TogglePattern`, `SelectionItemPattern`, `ExpandCollapsePattern` auf dem Element unter dem Klickpunkt | Schaltflächen, Kontrollkästchen und Listeneinträge in WPF, WinForms, Win32, UWP und teils Browsern | Alles ohne Automation-Element (Spielflächen, Canvas, Zeichenflächen); nur linke Maustaste; kein „Halten“ |
+| Echte Maus am Klickpunkt | Zeiger vor jedem Klick auf den Punkt im Fenster setzen, dann `SendInput` | Alles, was auch auf die physische Maus reagiert | Nicht im Hintergrund: die Maus ist belegt, der Punkt muss sichtbar sein (verdeckt oder minimiert = Klick wird ausgelassen); Ziele mit Administratorrechten (UIPI) |
 
 Wichtige Punkte:
 

@@ -22,9 +22,20 @@ public sealed class WindowItem(WindowInfo info) : ObservableObject
     public string Initial => string.IsNullOrEmpty(Info.ProcessName) ? "?" : Info.ProcessName[..1].ToUpperInvariant();
 }
 
-public sealed class DeliveryOption(WindowDeliveryMethod method) : ObservableObject
+public sealed class DeliveryOption(WindowDeliveryMethod method, Func<WindowDeliveryMethod> current, Action<DeliveryOption> select) : ObservableObject
 {
     public WindowDeliveryMethod Method { get; } = method;
+
+    /// <summary>Two-way so mouse, keyboard (arrow keys) and UI Automation selection all change the setting.</summary>
+    public bool IsSelected
+    {
+        get => current() == Method;
+        set
+        {
+            if (value) select(this);
+        }
+    }
+
     public string Name => Loc.Instance[$"Delivery.{Method}"];
     public string Description => Loc.Instance[$"Delivery.{Method}.Desc"];
 }
@@ -60,15 +71,13 @@ public sealed class WindowModeViewModel : ObservableObject
 
         Windows = CollectionViewSource.GetDefaultView(_items);
         Windows.Filter = o => o is WindowItem w && Matches(w);
-        DeliveryOptions = Enum.GetValues<WindowDeliveryMethod>().Select(m => new DeliveryOption(m)).ToList();
+        DeliveryOptions = Enum.GetValues<WindowDeliveryMethod>()
+            .Select(m => new DeliveryOption(m, () => T.Delivery, o => SelectedDelivery = o))
+            .ToList();
 
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !_refreshing);
         PickCommand = new AsyncRelayCommand(PickAsync, () => !_picker.IsPicking);
         TestClickCommand = new AsyncRelayCommand(TestClickAsync, () => _target is not null && !_clicker.Engine.IsActive);
-        SelectDeliveryCommand = new RelayCommand(p =>
-        {
-            if (p is DeliveryOption option) SelectedDelivery = option;
-        });
         ClearTargetCommand = new RelayCommand(() =>
         {
             _clicker.SetTarget(null);
@@ -96,7 +105,6 @@ public sealed class WindowModeViewModel : ObservableObject
     public ICommand PickCommand { get; }
     public ICommand TestClickCommand { get; }
     public ICommand ClearTargetCommand { get; }
-    public ICommand SelectDeliveryCommand { get; }
 
     public int WindowCount => _items.Count;
 
@@ -214,7 +222,9 @@ public sealed class WindowModeViewModel : ObservableObject
         get => DeliveryOptions.First(o => o.Method == T.Delivery);
         set
         {
-            if (value is not null) Update(T.Delivery, value.Method, v => T.Delivery = v);
+            if (value is null) return;
+            Update(T.Delivery, value.Method, v => T.Delivery = v);
+            foreach (var option in DeliveryOptions) option.RefreshAll();
         }
     }
 

@@ -169,15 +169,7 @@
                         <ItemsControl ItemsSource="{Binding DeliveryOptions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DeliveryOption}">
-                                    <RadioButton Style="{StaticResource TierTile}" GroupName="Delivery" Margin="0,0,0,8"
-                                                 Command="{Binding DataContext.SelectDeliveryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                 CommandParameter="{Binding}">
-                                        <RadioButton.IsChecked>
-                                            <MultiBinding Mode="OneWay" Converter="{StaticResource SameRef}">
-                                                <Binding />
-                                                <Binding Path="DataContext.SelectedDelivery" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
-                                            </MultiBinding>
-                                        </RadioButton.IsChecked>
+                                    <RadioButton Style="{StaticResource TierTile}" GroupName="Delivery" Margin="0,0,0,8" IsChecked="{Binding IsSelected}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" Margin="0,3,0,0" />

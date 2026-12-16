@@ -28,6 +28,13 @@ public enum WindowDeliveryMethod
 
     /// <summary>UI Automation patterns (Invoke/Toggle/Select) on the element under the click point. Works for many standard UI frameworks, no coordinates involved.</summary>
     UiAutomation,
+
+    /// <summary>
+    /// Real mouse: the cursor is checked before every click and moved onto the click point inside the target window
+    /// (follows moves and resizes), then the click is sent with SendInput. Works where window messages are ignored,
+    /// but the user's mouse is not independent while clicking. Skips clicks while the point is covered or minimized.
+    /// </summary>
+    RealCursor,
 }
 
 /// <summary>Result of a single input operation.</summary>

@@ -57,17 +57,17 @@ public sealed class GlobalInputProvider : IInputProvider
         var status = PrepareCursor();
         if (status != ClickStatus.Ok) return status;
         var (down, up) = Flags(button);
-        return Send(down, up);
+        return Report(Send(down, up));
     }
 
     public ClickStatus Press(MouseButton button)
     {
         var status = PrepareCursor();
         if (status != ClickStatus.Ok) return status;
-        return Send(Flags(button).Down, 0);
+        return Report(Send(Flags(button).Down, 0));
     }
 
-    public ClickStatus Release(MouseButton button) => Send(Flags(button).Up, 0);
+    public ClickStatus Release(MouseButton button) => Report(Send(Flags(button).Up, 0));
 
     public InputHealth CheckHealth() => InputHealth.Healthy;
 
@@ -111,7 +111,14 @@ public sealed class GlobalInputProvider : IInputProvider
         return ClickStatus.Ok;
     }
 
-    private unsafe ClickStatus Send(uint first, uint second)
+    private ClickStatus Report((ClickStatus Status, string? Error) result)
+    {
+        if (result.Error is not null) LastError = result.Error;
+        return result.Status;
+    }
+
+    /// <summary>Sends one or two mouse button events through SendInput at the current cursor position.</summary>
+    internal static unsafe (ClickStatus Status, string? Error) Send(uint first, uint second)
     {
         var inputs = stackalloc INPUT[2];
         var count = 0u;
@@ -119,11 +126,10 @@ public sealed class GlobalInputProvider : IInputProvider
         if (second != 0) inputs[count++] = MouseInput(second);
 
         var sent = SendInput(count, inputs, sizeof(INPUT));
-        if (sent == count) return ClickStatus.Ok;
+        if (sent == count) return (ClickStatus.Ok, null);
 
         // Note: when UIPI blocks the input (elevated foreground window) Windows does not report it.
-        LastError = $"SendInput inserted {sent}/{count} events (error {Marshal.GetLastPInvokeError()}).";
-        return ClickStatus.Failed;
+        return (ClickStatus.Failed, $"SendInput inserted {sent}/{count} events (error {Marshal.GetLastPInvokeError()}).");
     }
 
     private static INPUT MouseInput(uint flags) => new()
@@ -132,7 +138,7 @@ public sealed class GlobalInputProvider : IInputProvider
         mi = new MOUSEINPUT { dwFlags = flags, dwExtraInfo = InjectionSignature },
     };
 
-    private static (uint Down, uint Up) Flags(MouseButton button) => button switch
+    internal static (uint Down, uint Up) Flags(MouseButton button) => button switch
     {
         MouseButton.Right => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
         MouseButton.Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
