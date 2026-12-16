@@ -147,7 +147,7 @@ public sealed class MainViewModel : ObservableObject
         Status.RefreshAll();
         Engine.RefreshAll();
         foreach (var t in Engine.Tiers) t.RefreshAll();
-        Window.RefreshAll();
+        Window.ReloadSequence();
         foreach (var o in Window.DeliveryOptions) o.RefreshAll();
         Window.Windows.Refresh();
         Profiles.Reload();

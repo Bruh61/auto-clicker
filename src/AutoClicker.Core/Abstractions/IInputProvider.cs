@@ -28,3 +28,13 @@ public interface IInputProvider : IDisposable
 
 /// <summary>Thrown by <see cref="IInputProvider.Prepare"/> when the configuration cannot work.</summary>
 public sealed class InputPreparationException(string message) : Exception(message);
+
+/// <summary>
+/// Optional for providers: a pause the engine inserts after a click (for example the wait time of a sequence step).
+/// The engine waits cancellably and then re-anchors its timeline.
+/// </summary>
+public interface IStepDelaySource
+{
+    /// <summary>Returns the pause requested by the last click and clears it.</summary>
+    TimeSpan TakePendingDelay();
+}

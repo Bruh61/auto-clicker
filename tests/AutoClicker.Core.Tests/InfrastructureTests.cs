@@ -40,6 +40,12 @@ public sealed class InfrastructureTests : IDisposable
         settings.Target.ColorCheckEnabled = true;
         settings.Target.ColorCheckRgb = 0x2E7D32;
         settings.Target.ColorTolerance = 40;
+        settings.Target.SequenceEnabled = true;
+        settings.Target.Sequence =
+        [
+            new() { Name = "Weiter", ClientX = 10, ClientY = 20, DelayAfterMs = 1500, ColorRgb = 0x00FF00 },
+            new() { ClientX = 30, ClientY = 40 },
+        ];
         Assert.True(manager.Save(settings));
 
         var loaded = manager.Load();
@@ -52,6 +58,13 @@ public sealed class InfrastructureTests : IDisposable
         Assert.True(loaded.Target.ColorCheckEnabled);
         Assert.Equal(0x2E7D32, loaded.Target.ColorCheckRgb);
         Assert.Equal(40, loaded.Target.ColorTolerance);
+        Assert.True(loaded.Target.UsesSequence);
+        Assert.Equal(2, loaded.Target.Sequence.Count);
+        Assert.Equal(("Weiter", 10, 20, 1500, (int?)0x00FF00),
+            (loaded.Target.Sequence[0].Name, loaded.Target.Sequence[0].ClientX, loaded.Target.Sequence[0].ClientY,
+             loaded.Target.Sequence[0].DelayAfterMs, loaded.Target.Sequence[0].ColorRgb));
+        Assert.Null(loaded.Target.Sequence[1].ColorRgb);
+        Assert.DoesNotContain("UsesSequence", File.ReadAllText(_paths.SettingsFile));
         Assert.Contains("\"Insane\"", File.ReadAllText(_paths.SettingsFile)); // enums stored readable
     }
 

@@ -21,6 +21,7 @@ Wichtige Punkte:
 - **Fokus- und Hover-Logik:** Manche Programme reagieren nur auf Klicks, wenn sie vorher einen Hover-Zustand oder den Fokus hatten. Die Option „Mausbewegung mitsenden“ hilft in einigen Fällen, garantiert aber nichts.
 - **Hold-Dauer:** Bei `PostMessage` bestimmt die Zielanwendung, wann sie Nachrichten verarbeitet. Eine eingestellte Klickdauer ist dort nur der Abstand zwischen dem Senden von Down und Up.
 - **Minimierte Fenster:** Viele Programme zeichnen und verarbeiten nicht, solange sie minimiert sind. Der Status zeigt „minimiert“ an. Klicks werden trotzdem gesendet, wirken aber eventuell nicht.
+- **Klickfolge:** Alle Schritte nutzen dieselbe Zustellmethode und dasselbe Zielfenster. Ein Schritt gilt erst als erledigt, wenn sein Klick ausgeführt wurde. Wird er ausgelassen (verdeckt, minimiert, Farbe passt nicht), bleibt die Folge bei diesem Schritt stehen und versucht es im nächsten Intervall erneut. Die Klickrate zählt alle Schritte zusammen; die Wartezeit eines Schritts kommt zum Intervall hinzu. Klick- und Zeitlimit gelten für die ganze Folge.
 
 ## 2. Rechte (UIPI)
 

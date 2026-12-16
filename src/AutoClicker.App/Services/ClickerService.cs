@@ -63,6 +63,8 @@ public sealed class ClickerService : IDisposable
 
     /// <summary>A position was captured (hotkey or picker) and written to the settings.</summary>
     public event EventHandler? PositionCaptured;
+    /// <summary>A sequence step was added through the capture hotkey.</summary>
+    public event EventHandler? SequenceChanged;
 
     public event EventHandler? HotkeyStatusChanged;
 
@@ -134,7 +136,7 @@ public sealed class ClickerService : IDisposable
                 return false;
             }
 
-            provider = InputProviderFactory.CreateWindow(target.Handle, Settings.Target, click.Button);
+            provider = InputProviderFactory.CreateForTarget(target.Handle, Settings.Target, click.Button);
         }
 
         var options = EngineRunOptions.From(click, Settings.Performance, ignoreStartDelay: fromHoldHotkey);
@@ -246,6 +248,22 @@ public sealed class ClickerService : IDisposable
             var info = _windows.GetInfo(root);
             var client = WindowManager.ScreenToClientPoint(root, screen);
             if (info is null || client is null) return false;
+
+            // With an active click sequence the hotkey adds a step in the current target window.
+            if (Settings.Target.SequenceEnabled && root == TargetHandle)
+            {
+                if (Settings.Target.Sequence.Count >= TargetSettings.MaxSequenceSteps)
+                {
+                    Raise(MessageSeverity.Warning, loc.Format("Msg.SequenceFull", TargetSettings.MaxSequenceSteps));
+                    return false;
+                }
+
+                Settings.Target.Sequence.Add(new ClickSequenceStep { ClientX = client.Value.X, ClientY = client.Value.Y });
+                _settings.MarkDirty();
+                Raise(MessageSeverity.Info, loc.Format("Msg.StepAdded", Settings.Target.Sequence.Count, client.Value.X, client.Value.Y));
+                SequenceChanged?.Invoke(this, EventArgs.Empty);
+                return true;
+            }
 
             Settings.Target.ClientX = client.Value.X;
             Settings.Target.ClientY = client.Value.Y;

@@ -194,7 +194,97 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding IsRealCursor, Converter={StaticResource BoolVis}}"
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" AutomationProperties.AutomationId="SequenceCard">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SequenceSummary}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tr Sequence.Title}" Style="{StaticResource CardTitle}" />
+                        </DockPanel>
+                        <TextBlock Text="{l:Tr Sequence.Desc}" Style="{StaticResource Hint}" Margin="0,4,0,12" />
+
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SequenceEnabled}" Margin="0,0,0,12"
+                                  AutomationProperties.AutomationId="SequenceEnabled">
+                            <StackPanel>
+                                <TextBlock Text="{l:Tr Sequence.Enable}" FontWeight="SemiBold" />
+                                <TextBlock Text="{l:Tr Sequence.EnableHint}" Style="{StaticResource Hint}" Margin="0,3,24,0" />
+                            </StackPanel>
+                        </CheckBox>
+
+                        <StackPanel Visibility="{Binding SequenceEnabled, Converter={StaticResource BoolVis}}">
+                            <ItemsControl ItemsSource="{Binding Steps}" AutomationProperties.AutomationId="SequenceSteps">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource InsetPanel}" Margin="0,0,0,8" Padding="12,10">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                                        <Button Style="{StaticResource IconButton}" Content="&#x2191;" Command="{Binding MoveUpCommand}" ToolTip="{l:Tr Sequence.MoveUp}" />
+                                                        <Button Style="{StaticResource IconButton}" Content="&#x2193;" Command="{Binding MoveDownCommand}" ToolTip="{l:Tr Sequence.MoveDown}" Margin="4,0,0,0" />
+                                                        <Button Style="{StaticResource IconButton}" Command="{Binding RemoveCommand}" ToolTip="{l:Tr Sequence.Remove}" Margin="4,0,0,0">
+                                                            <Path Data="{StaticResource IconDelete}" Width="13" Height="13" Stretch="Uniform" Fill="{StaticResource TextBrush}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Number}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="10,0,0,0" MaxLength="40"
+                                                             ToolTip="{l:Tr Sequence.Name}" VerticalAlignment="Center" />
+                                                </DockPanel>
+
+                                                <WrapPanel Margin="0,10,0,0">
+                                                    <TextBlock Text="X" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBox Style="{StaticResource NumberBox}" Width="70" Text="{Binding ClientX, UpdateSourceTrigger=LostFocus}" />
+                                                    <TextBlock Text="Y" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,8,0" />
+                                                    <TextBox Style="{StaticResource NumberBox}" Width="70" Text="{Binding ClientY, UpdateSourceTrigger=LostFocus}" />
+                                                    <TextBlock Text="{l:Tr Sequence.Delay}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,8,0" />
+                                                    <TextBox Style="{StaticResource NumberBox}" Width="80" Text="{Binding DelayAfterMs, UpdateSourceTrigger=LostFocus}" />
+                                                    <Button Style="{StaticResource GhostButton}" Command="{Binding PickCommand}" Margin="12,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{StaticResource IconTarget}" Width="13" Height="13" Stretch="Uniform" Fill="{StaticResource AccentBrush}" />
+                                                            <TextBlock Text="{l:Tr Sequence.Pick}" Margin="6,0,0,0" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </WrapPanel>
+
+                                                <DockPanel Margin="0,10,0,0"
+                                                           Visibility="{Binding DataContext.IsRealCursor, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolVis}}">
+                                                    <Border Width="22" Height="22" CornerRadius="5" BorderThickness="1" BorderBrush="{StaticResource BorderStrongBrush}"
+                                                            Background="{Binding ColorBrush}" VerticalAlignment="Center" />
+                                                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding ColorHex}" Style="{StaticResource Mono}" />
+                                                        <TextBlock Text="{Binding LiveText}" Style="{StaticResource KindText}" Tag="{Binding LiveKind}" TextWrapping="Wrap"
+                                                                   Visibility="{Binding LiveText, Converter={StaticResource NullVis}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <Button Command="{Binding CaptureColorCommand}" Content="{Binding CaptureText}" />
+                                                        <Button Style="{StaticResource GhostButton}" Command="{Binding ClearColorCommand}" Content="{l:Tr Sequence.ClearColor}" Margin="6,0,0,0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{l:Tr Sequence.Empty}" Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                       Visibility="{Binding HasSteps, Converter={StaticResource BoolVisInv}}" />
+
+                            <Button Command="{Binding AddStepCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" AutomationProperties.AutomationId="AddStep">
+                                <TextBlock Text="{l:Tr Sequence.Add}" />
+                            </Button>
+                            <TextBlock Text="{l:Tr Sequence.AddHint}" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                            <TextBlock Text="{l:Tr Sequence.ColorHint}" Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                       Visibility="{Binding IsRealCursor, Converter={StaticResource BoolVis}}" />
+
+                            <Border Style="{StaticResource WarningCallout}" Margin="0,10,0,0" Visibility="{Binding SequenceMessage, Converter={StaticResource NullVis}}">
+                                <TextBlock Text="{Binding SequenceMessage}" Style="{StaticResource Hint}" Foreground="{StaticResource TextBrush}"
+                                           AutomationProperties.AutomationId="SequenceMessage" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding ShowSingleColorCard, Converter={StaticResource BoolVis}}"
                         AutomationProperties.AutomationId="ColorCheckCard">
                     <StackPanel>
                         <TextBlock Text="{l:Tr Color.Title}" Style="{StaticResource CardTitle}" />

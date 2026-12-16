@@ -35,6 +35,8 @@ C# · .NET 10 · WPF/MVVM · keine externen NuGet-Pakete in der App
 - Ziel und Klickpunkt per Mausklick auf den Bildschirm wählen (Rechtsklick oder Esc bricht ab) oder Koordinaten eingeben.
 - Vier Zustellmethoden: PostMessage, SendMessage und UI Automation im Hintergrund sowie **Echte Maus am Klickpunkt**. Mit **Testklick** lässt sich prüfen, ob das Ziel reagiert.
 - **Echte Maus am Klickpunkt:** Vor jedem Klick wird geprüft, ob der Mauszeiger auf dem gewählten Punkt im Fenster steht. Steht er woanders, wird er automatisch dorthin gesetzt, dann wird wie mit der echten Maus geklickt. Der Punkt folgt dem Fenster beim Verschieben. Ist er verdeckt oder das Fenster minimiert, wird der Klick ausgelassen statt an einer falschen Stelle ausgeführt. Die Maus ist dabei nicht frei.
+- **Farbprüfung** (bei „Echte Maus am Klickpunkt“): Geklickt wird nur, wenn am Klickpunkt die gespeicherte Farbe zu sehen ist, zum Beispiel ein Knopf, der erst am Ende einer Runde erscheint.
+- **Klickfolge:** Bis zu 50 Positionen im Zielfenster werden nacheinander geklickt, danach beginnt die Folge von vorn. Pro Schritt lassen sich ein Name, die Position (eingeben oder per Mausklick wählen) und eine Wartezeit danach einstellen, bei „Echte Maus“ auch eine eigene Farbe. Ein Schritt mit Farbe wartet, bis die Farbe passt. Bei aktiver Folge hängt **F8** einen Schritt an der Mausposition an. Die Folge wird in Profilen mitgespeichert.
 - Folgt Fensterverschiebung und -größe, optional mit proportionaler Skalierung des Klickpunkts.
 - Erkennt geschlossene und hängende Fenster: Hängt das Ziel, pausiert die Engine, ist es geschlossen, stoppt sie. Nach einem Neustart wird das Ziel automatisch wiedergefunden.
 

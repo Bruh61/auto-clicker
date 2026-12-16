@@ -164,10 +164,35 @@ public sealed class TargetSettings
     /// <summary>Allowed difference per color channel (0–255).</summary>
     public int ColorTolerance { get; set; } = ColorCheck.DefaultTolerance;
 
+    public const int MaxSequenceSteps = 50;
+
+    /// <summary>Click the <see cref="Sequence"/> steps in order (then start over) instead of the single click point.</summary>
+    public bool SequenceEnabled { get; set; }
+
+    public List<ClickSequenceStep> Sequence { get; set; } = [];
+
+    /// <summary>True when a run uses the sequence: enabled and at least one step.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesSequence => SequenceEnabled && Sequence.Count > 0;
+
+    /// <summary>Settings for one step: its position and its own color check; everything else is shared.</summary>
+    public TargetSettings ForStep(ClickSequenceStep step)
+    {
+        var copy = Clone();
+        copy.ClientX = step.ClientX;
+        copy.ClientY = step.ClientY;
+        copy.ColorCheckEnabled = step.ColorRgb is not null;
+        copy.ColorCheckRgb = step.ColorRgb;
+        copy.SequenceEnabled = false;
+        copy.Sequence = [];
+        return copy;
+    }
+
     public TargetSettings Clone()
     {
         var copy = (TargetSettings)MemberwiseClone();
         copy.Window = Window?.Clone();
+        copy.Sequence = (Sequence ?? []).Select(step => step.Clone()).ToList();
         return copy;
     }
 
@@ -180,6 +205,8 @@ public sealed class TargetSettings
         ReferenceHeight = Math.Max(0, ReferenceHeight);
         if (ColorCheckRgb is < 0 or > 0xFFFFFF) ColorCheckRgb = null;
         ColorTolerance = Math.Clamp(ColorTolerance, 0, 255);
+        Sequence = (Sequence ?? []).Where(step => step is not null).Take(MaxSequenceSteps).ToList();
+        foreach (var step in Sequence) step.Normalize();
     }
 
     /// <summary>Click position for the current client size.</summary>

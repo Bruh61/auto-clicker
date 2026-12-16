@@ -444,6 +444,16 @@ public sealed class ClickEngine : IDisposable
                     }
 
                     if (ct.IsCancellationRequested) break;
+
+                    // A step pause (click sequence): wait cancellably, then continue right away on a fresh timeline.
+                    if (_provider is IStepDelaySource steps && steps.TakePendingDelay() is { Ticks: > 0 } pause)
+                    {
+                        var pauseEnd = t1 + (long)(pause.TotalSeconds * frequency);
+                        if (!waiter.WaitUntil(Math.Min(pauseEnd, timeLimitEnd), ct)) break;
+                        due = scheduler.Start(Stopwatch.GetTimestamp());
+                        continue;
+                    }
+
                     due = scheduler.ScheduleNext(t1, t1 - t0);
                 }
             }
