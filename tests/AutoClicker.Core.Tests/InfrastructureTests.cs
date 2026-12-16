@@ -36,6 +36,10 @@ public sealed class InfrastructureTests : IDisposable
         settings.Hotkeys.StartStop = new Hotkey(0x41, HotkeyModifiers.Control | HotkeyModifiers.Shift);
         settings.Target.Window = new TargetWindowDescriptor { ProcessName = "notepad", ClassName = "Notepad", Title = "x" };
         settings.Interface.Language = "en";
+        settings.Target.Delivery = AutoClicker.Core.Abstractions.WindowDeliveryMethod.RealCursor;
+        settings.Target.ColorCheckEnabled = true;
+        settings.Target.ColorCheckRgb = 0x2E7D32;
+        settings.Target.ColorTolerance = 40;
         Assert.True(manager.Save(settings));
 
         var loaded = manager.Load();
@@ -44,6 +48,10 @@ public sealed class InfrastructureTests : IDisposable
         Assert.Equal(settings.Hotkeys.StartStop, loaded.Hotkeys.StartStop);
         Assert.Equal("notepad", loaded.Target.Window!.ProcessName);
         Assert.Equal("en", loaded.Interface.Language);
+        Assert.Equal(AutoClicker.Core.Abstractions.WindowDeliveryMethod.RealCursor, loaded.Target.Delivery);
+        Assert.True(loaded.Target.ColorCheckEnabled);
+        Assert.Equal(0x2E7D32, loaded.Target.ColorCheckRgb);
+        Assert.Equal(40, loaded.Target.ColorTolerance);
         Assert.Contains("\"Insane\"", File.ReadAllText(_paths.SettingsFile)); // enums stored readable
     }
 
