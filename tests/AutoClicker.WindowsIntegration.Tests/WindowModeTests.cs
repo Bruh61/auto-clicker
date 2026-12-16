@@ -180,6 +180,39 @@ public class WindowModeTests
     }
 
     [Fact]
+    public void Sequence_clicks_each_step_position_in_order()
+    {
+        using var window = new TestWindow("AC Sequence");
+        var target = At(0, 0);
+        target.SequenceEnabled = true;
+        target.Sequence = [new() { ClientX = 20, ClientY = 30 }, new() { ClientX = 350, ClientY = 200 }, new() { ClientX = 60, ClientY = 300 }];
+
+        using var provider = InputProviderFactory.CreateForTarget(window.Handle, target, MouseButton.Left);
+        var sequence = Assert.IsType<SequenceInputProvider>(provider);
+        sequence.Prepare();
+        for (var i = 0; i < 6; i++) Assert.Equal(ClickStatus.Ok, sequence.Click(MouseButton.Left));
+
+        Assert.True(window.WaitFor(w => w.Count(WM_LBUTTONUP) == 6));
+        var points = window.Messages.Where(m => m.Message == WM_LBUTTONDOWN).Select(m => (m.X, m.Y)).ToArray();
+        Assert.Equal([(20, 30), (350, 200), (60, 300), (20, 30), (350, 200), (60, 300)], points);
+    }
+
+    [Fact]
+    public void Disabled_or_empty_sequence_uses_the_single_click_point()
+    {
+        using var window = new TestWindow("AC NoSequence");
+        var target = At(5, 5);
+        target.Sequence = [new() { ClientX = 20, ClientY = 30 }];
+        using (var provider = InputProviderFactory.CreateForTarget(window.Handle, target, MouseButton.Left))
+            Assert.IsNotType<SequenceInputProvider>(provider);
+
+        target.SequenceEnabled = true;
+        target.Sequence = [];
+        using (var provider = InputProviderFactory.CreateForTarget(window.Handle, target, MouseButton.Left))
+            Assert.IsNotType<SequenceInputProvider>(provider);
+    }
+
+    [Fact]
     public async Task Engine_stops_when_target_window_closes()
     {
         var window = new TestWindow("AC Engine close");

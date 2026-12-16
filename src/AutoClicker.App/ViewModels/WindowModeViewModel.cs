@@ -67,6 +67,7 @@ public sealed class WindowModeViewModel : ObservableObject
     private int _captureCountdown;
     private string? _colorMessage;
     private bool _colorMessageOk;
+    private string? _sequenceMessage;
 
     public WindowModeViewModel(SettingsService settings, ClickerService clicker, WindowManager windows, PickerService picker, IAppLogger log)
     {
@@ -99,6 +100,9 @@ public sealed class WindowModeViewModel : ObservableObject
         _infoTimer.Start();
 
         CaptureColorCommand = new AsyncRelayCommand(CaptureColorAsync, () => _target is not null && _captureCountdown == 0);
+        AddStepCommand = new RelayCommand(AddStep, () => T.Sequence.Count < TargetSettings.MaxSequenceSteps);
+        clicker.SequenceChanged += (_, _) => ReloadSequence();
+        ReloadSequence();
         _colorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _colorTimer.Tick += (_, _) => UpdateLiveColor();
         _colorTimer.Start();
@@ -118,6 +122,9 @@ public sealed class WindowModeViewModel : ObservableObject
     public ICommand TestClickCommand { get; }
     public ICommand ClearTargetCommand { get; }
     public ICommand CaptureColorCommand { get; }
+    public ICommand AddStepCommand { get; }
+
+    public ObservableCollection<SequenceStepViewModel> Steps { get; } = [];
 
     public int WindowCount => _items.Count;
 
@@ -244,6 +251,153 @@ public sealed class WindowModeViewModel : ObservableObject
     public bool IsUiAutomation => T.Delivery == WindowDeliveryMethod.UiAutomation;
 
     public bool IsRealCursor => T.Delivery == WindowDeliveryMethod.RealCursor;
+
+    // ------------------------------------------------------------------ Click sequence
+    public bool SequenceEnabled
+    {
+        get => T.SequenceEnabled;
+        set => Update(T.SequenceEnabled, value, v => T.SequenceEnabled = v);
+    }
+
+    public bool HasSteps => Steps.Count > 0;
+
+    public string SequenceSummary => Loc.Instance.Format("Sequence.Summary", Steps.Count, TargetSettings.MaxSequenceSteps);
+
+    /// <summary>The single-point color card is replaced by per-step colors while the sequence is on.</summary>
+    public bool ShowSingleColorCard => IsRealCursor && !T.SequenceEnabled;
+
+    public bool CanPickStep => !_picker.IsPicking;
+
+    public string? SequenceMessage
+    {
+        get => _sequenceMessage;
+        private set => SetField(ref _sequenceMessage, value);
+    }
+
+    /// <summary>Rebuilds the rows from the settings (after a profile load, reset or a step added by hotkey).</summary>
+    public void ReloadSequence()
+    {
+        Steps.Clear();
+        var number = 1;
+        foreach (var step in T.Sequence) Steps.Add(new SequenceStepViewModel(this, step, number++));
+        SequenceMessage = null;
+        RefreshAll();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    internal void StepChanged() => _settings.MarkDirty();
+
+    private void AddStep()
+    {
+        if (T.Sequence.Count >= TargetSettings.MaxSequenceSteps) return;
+        var step = new ClickSequenceStep { ClientX = T.ClientX, ClientY = T.ClientY };
+        T.Sequence.Add(step);
+        Steps.Add(new SequenceStepViewModel(this, step, Steps.Count + 1));
+        _settings.MarkDirty();
+        RenumberSteps();
+    }
+
+    internal void MoveStep(SequenceStepViewModel row, int delta)
+    {
+        var from = Steps.IndexOf(row);
+        var to = from + delta;
+        if (from < 0 || to < 0 || to >= Steps.Count) return;
+        T.Sequence.RemoveAt(from);
+        T.Sequence.Insert(to, row.Step);
+        Steps.Move(from, to);
+        _settings.MarkDirty();
+        RenumberSteps();
+    }
+
+    internal void RemoveStep(SequenceStepViewModel row)
+    {
+        var index = Steps.IndexOf(row);
+        if (index < 0) return;
+        T.Sequence.RemoveAt(index);
+        Steps.RemoveAt(index);
+        _settings.MarkDirty();
+        RenumberSteps();
+    }
+
+    internal async Task PickStepAsync(SequenceStepViewModel row)
+    {
+        SequenceMessage = null;
+        var point = await _picker.PickAsync();
+        if (point is not { } screen) return;
+
+        var root = WindowManager.GetRootWindowFromPoint(screen);
+        if (_clicker.TargetHandle == 0 || root != _clicker.TargetHandle)
+        {
+            SequenceMessage = Loc.Instance["Sequence.PickOutside"];
+            return;
+        }
+
+        if (WindowManager.ScreenToClientPoint(root, screen) is not { } client) return;
+        row.ClientX = client.X;
+        row.ClientY = client.Y;
+    }
+
+    internal async Task CaptureStepColorAsync(SequenceStepViewModel row)
+    {
+        SequenceMessage = null;
+        try
+        {
+            for (var n = 3; n > 0; n--)
+            {
+                row.CaptureCountdown = n;
+                await Task.Delay(1000);
+            }
+        }
+        finally
+        {
+            row.CaptureCountdown = 0;
+        }
+
+        _target = _clicker.TargetHandle != 0 ? _windows.GetInfo(_clicker.TargetHandle) : null;
+        var (color, state) = ReadColorAt(T.ForStep(row.Step));
+        if (color is not { } captured || state != "read")
+        {
+            SequenceMessage = Loc.Instance.Format("Color.CaptureFailed", LiveStatusFor(state));
+            return;
+        }
+
+        row.ColorRgb = captured;
+        _log.Info(Category, $"Step {row.Number} color captured: {ColorCheck.ToHex(captured)}");
+    }
+
+    private void RenumberSteps()
+    {
+        for (var i = 0; i < Steps.Count; i++) Steps[i].Number = i + 1;
+        RefreshAll();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void UpdateStepColors()
+    {
+        var loc = Loc.Instance;
+        foreach (var row in Steps)
+        {
+            if (row.Step.ColorRgb is not { } saved)
+            {
+                row.LiveKind = "";
+                row.LiveText = "";
+                continue;
+            }
+
+            var (color, state) = ReadColorAt(T.ForStep(row.Step));
+            if (color is not { } live || state != "read")
+            {
+                row.LiveKind = "warn";
+                row.LiveText = LiveStatusFor(state);
+                continue;
+            }
+
+            var difference = ColorCheck.MaxChannelDifference(live, saved);
+            var match = difference <= T.ColorTolerance;
+            row.LiveKind = match ? "ok" : "error";
+            row.LiveText = match ? loc.Format("Sequence.StepMatch", difference) : loc.Format("Sequence.StepNoMatch", difference);
+        }
+    }
 
     // ------------------------------------------------------------------ Color check (real-cursor method)
     public bool ColorCheckEnabled
@@ -448,6 +602,7 @@ public sealed class WindowModeViewModel : ObservableObject
     private void UpdateLiveColor()
     {
         if (!IsRealCursor) return;
+        if (T.SequenceEnabled) UpdateStepColors();
         var (color, state) = ReadColorAtClickPoint();
         _liveColor = color;
         _liveState = state != "read" ? state
@@ -462,12 +617,14 @@ public sealed class WindowModeViewModel : ObservableObject
     }
 
     /// <summary>Reads the visible screen color at the click point of the target window. State: read | covered | minimized | outside | unreadable | "" (no target).</summary>
-    private (int? Color, string State) ReadColorAtClickPoint()
+    private (int? Color, string State) ReadColorAtClickPoint() => ReadColorAt(T);
+
+    private (int? Color, string State) ReadColorAt(TargetSettings settings)
     {
         if (_target is null) return (null, "");
         if (_target.IsMinimized) return (null, "minimized");
 
-        var point = T.ResolveClientPoint(_target.ClientWidth, _target.ClientHeight);
+        var point = settings.ResolveClientPoint(_target.ClientWidth, _target.ClientHeight);
         if (point.X < 0 || point.Y < 0 || point.X >= _target.ClientWidth || point.Y >= _target.ClientHeight) return (null, "outside");
         if (WindowManager.ClientToScreenPoint(_target.Handle, point) is not { } screen) return (null, "unreadable");
         if (WindowManager.GetRootWindowFromPoint(screen) != _target.Handle) return (null, "covered");
@@ -485,7 +642,7 @@ public sealed class WindowModeViewModel : ObservableObject
         _ => Loc.Instance["Color.State.Unreadable"],
     };
 
-    private static Brush ToBrush(int rgb)
+    internal static Brush ToBrush(int rgb)
     {
         var brush = new SolidColorBrush(Color.FromRgb((byte)ColorCheck.Red(rgb), (byte)ColorCheck.Green(rgb), (byte)ColorCheck.Blue(rgb)));
         brush.Freeze();
