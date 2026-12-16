@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using AutoClicker.Core.Abstractions;
 using AutoClicker.Core.Configuration;
+using AutoClicker.WindowsIntegration.Timing;
 using AutoClicker.WindowsIntegration.Windows;
 using static AutoClicker.WindowsIntegration.Native.NativeMethods;
 
@@ -10,6 +12,11 @@ namespace AutoClicker.WindowsIntegration.Input;
 /// Window Mode with the real mouse: before every click the click point (client coordinates of the target window,
 /// optionally scaled with its size) is converted to screen coordinates. If the cursor is not exactly there it is moved
 /// there; then the click is sent with <c>SendInput</c> like a physical click.
+/// </para>
+/// <para>
+/// The input imitates a physical mouse: after the cursor is placed a move event goes through the input stream (so
+/// applications that read the mouse directly see the hover), followed by a short settle time; a click is a press, a short hold and a release instead of
+/// two events in the same instant, which some applications do not recognise as a click.
 /// <para>
 /// The point follows the window when it is moved or resized. A click is skipped (not sent elsewhere) while the window
 /// is minimized, the point lies outside its client area, or another window covers the point. The user's mouse is NOT
@@ -18,13 +25,24 @@ namespace AutoClicker.WindowsIntegration.Input;
 /// </summary>
 public sealed class WindowCursorInputProvider : IInputProvider
 {
+    /// <summary>Pause after moving the cursor, so the target processes the hover before the button goes down.</summary>
+    public static readonly TimeSpan DefaultMoveSettle = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>How long the button stays down for a single click (the engine's hold duration applies when it is longer).</summary>
+    public static readonly TimeSpan DefaultPressDuration = TimeSpan.FromMilliseconds(15);
+
     private readonly nint _root;
     private readonly TargetSettings _target;
+    private readonly long _settleTicks;
+    private readonly long _pressTicks;
+    private readonly HighResolutionWaiter _waiter = new(TimeSpan.FromMicroseconds(250));
 
-    public WindowCursorInputProvider(nint rootWindow, TargetSettings target)
+    public WindowCursorInputProvider(nint rootWindow, TargetSettings target, TimeSpan? moveSettle = null, TimeSpan? pressDuration = null)
     {
         _root = rootWindow;
         _target = target.Clone();
+        _settleTicks = ToTicks(moveSettle ?? DefaultMoveSettle);
+        _pressTicks = ToTicks(pressDuration ?? DefaultPressDuration);
     }
 
     public string Name => "SendInput (Fenster)";
@@ -47,7 +65,19 @@ public sealed class WindowCursorInputProvider : IInputProvider
         var status = PlaceCursor();
         if (status != ClickStatus.Ok) return status;
         var (down, up) = GlobalInputProvider.Flags(button);
-        return Report(GlobalInputProvider.Send(down, up));
+        status = Report(GlobalInputProvider.Send(down, 0));
+        if (status != ClickStatus.Ok) return status;
+
+        try
+        {
+            Wait(_pressTicks);
+        }
+        finally
+        {
+            status = Report(GlobalInputProvider.Send(up, 0)); // the button is always released
+        }
+
+        return status;
     }
 
     public ClickStatus Press(MouseButton button)
@@ -66,9 +96,7 @@ public sealed class WindowCursorInputProvider : IInputProvider
         _ => InputHealth.Healthy,
     };
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() => _waiter.Dispose();
 
     /// <summary>Checks that the cursor is on the click point inside the target window and moves it there if not.</summary>
     private ClickStatus PlaceCursor()
@@ -110,17 +138,38 @@ public sealed class WindowCursorInputProvider : IInputProvider
         GetCursorPos(out var current);
         if (current.X != screen.X || current.Y != screen.Y)
         {
-            if (!SetCursorPos(screen.X, screen.Y))
-            {
-                LastError = $"SetCursorPos failed ({Marshal.GetLastPInvokeError()}).";
-                return ClickStatus.Failed;
-            }
-
+            var moved = MoveCursor(screen);
+            if (moved != ClickStatus.Ok) return moved;
             LastClickMovedCursor = true;
+            Wait(_settleTicks);
         }
 
         return ClickStatus.Ok;
     }
+
+    /// <summary>
+    /// Puts the cursor exactly on the point with SetCursorPos (pixel-exact in every DPI awareness mode), then sends a
+    /// zero-distance relative move through the input stream so applications that read the mouse directly also
+    /// register movement at the new position.
+    /// </summary>
+    private ClickStatus MoveCursor(PixelPoint screen)
+    {
+        if (!SetCursorPos(screen.X, screen.Y))
+        {
+            LastError = $"SetCursorPos failed ({Marshal.GetLastPInvokeError()}).";
+            return ClickStatus.Failed;
+        }
+
+        return Report(GlobalInputProvider.SendMove(0, 0, absolute: false));
+    }
+
+    private void Wait(long ticks)
+    {
+        if (ticks > 0) _waiter.WaitUntil(Stopwatch.GetTimestamp() + ticks, CancellationToken.None);
+    }
+
+    private static long ToTicks(TimeSpan duration) =>
+        duration <= TimeSpan.Zero ? 0 : (long)(duration.TotalSeconds * Stopwatch.Frequency);
 
     private ClickStatus Report((ClickStatus Status, string? Error) result)
     {

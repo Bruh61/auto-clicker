@@ -132,6 +132,28 @@ public sealed class GlobalInputProvider : IInputProvider
         return (ClickStatus.Failed, $"SendInput inserted {sent}/{count} events (error {Marshal.GetLastPInvokeError()}).");
     }
 
+    /// <summary>
+    /// Mouse move through SendInput. Relative: dx/dy in mickeys (0,0 = a move event without displacement).
+    /// Absolute: dx/dy normalized to 0..65535 over the virtual desktop.
+    /// </summary>
+    internal static unsafe (ClickStatus Status, string? Error) SendMove(int dx, int dy, bool absolute)
+    {
+        var input = new INPUT
+        {
+            type = INPUT_MOUSE,
+            mi = new MOUSEINPUT
+            {
+                dx = dx,
+                dy = dy,
+                dwFlags = absolute ? MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK : MOUSEEVENTF_MOVE,
+                dwExtraInfo = InjectionSignature,
+            },
+        };
+
+        var sent = SendInput(1, &input, sizeof(INPUT));
+        return sent == 1 ? (ClickStatus.Ok, null) : (ClickStatus.Failed, $"SendInput move failed (error {Marshal.GetLastPInvokeError()}).");
+    }
+
     private static INPUT MouseInput(uint flags) => new()
     {
         type = INPUT_MOUSE,
