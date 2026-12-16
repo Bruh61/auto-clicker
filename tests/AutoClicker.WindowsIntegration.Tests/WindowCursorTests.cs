@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AutoClicker.Core.Abstractions;
 using AutoClicker.Core.Configuration;
 using AutoClicker.WindowsIntegration.Input;
@@ -115,6 +116,93 @@ public class WindowCursorTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Equal(moved, WindowManager.GetCursorPosition());
             Assert.True(window.WaitFor(w => w.Count(WM_LBUTTONUP) >= 3), "window did not receive the click after moving");
             output.WriteLine("EXECUTED: real-cursor window clicks verified");
+        }
+        finally
+        {
+            SetCursorPos(original.X, original.Y);
+        }
+    }
+
+    // ------------------------------------------------------------------ Color check
+
+    [DllImport("user32.dll")] private static extern uint GetSysColor(int index);
+
+    /// <summary>The test window is painted with COLOR_WINDOW (its class background brush).</summary>
+    private static int WindowBackgroundRgb()
+    {
+        var c = GetSysColor(5); // COLOR_WINDOW, 0x00BBGGRR
+        return (int)(((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF));
+    }
+
+    [Fact]
+    public void Screen_pixel_reads_the_visible_window_color()
+    {
+        using var window = new TestWindow("AC Pixel", 340, 340, 400, 300, topmost: true);
+        Thread.Sleep(250);
+        var screen = WindowManager.ClientToScreenPoint(window.Handle, new PixelPoint(60, 60))!.Value;
+        if (WindowManager.GetRootWindowFromPoint(screen) != window.Handle) { output.WriteLine("SKIPPED: test window covered"); return; }
+
+        var color = ScreenPixel.Read(screen);
+        Assert.NotNull(color);
+        Assert.True(ColorCheck.Matches(color.Value, WindowBackgroundRgb(), 2),
+            $"read {ColorCheck.ToHex(color.Value)}, expected {ColorCheck.ToHex(WindowBackgroundRgb())}");
+        output.WriteLine($"EXECUTED: read {ColorCheck.ToHex(color.Value)}");
+    }
+
+    [Fact]
+    public void Color_mismatch_skips_without_moving_the_cursor()
+    {
+        using var window = new TestWindow("AC Pixel mismatch", 340, 340, 400, 300, topmost: true);
+        Thread.Sleep(250);
+        var target = At(60, 60);
+        target.ColorCheckEnabled = true;
+        target.ColorCheckRgb = WindowBackgroundRgb() ^ 0xFFFFFF; // the opposite color
+        target.ColorTolerance = 10;
+
+        using var provider = new WindowCursorInputProvider(window.Handle, target);
+        provider.Prepare();
+        Assert.Equal(ClickStatus.Skipped, provider.Click(MouseButton.Left));
+        Assert.False(provider.LastClickMovedCursor);
+        Assert.Equal(0, window.Count(WM_LBUTTONDOWN));
+
+        if (provider.LastError!.Contains("covers")) { output.WriteLine("SKIPPED: test window covered"); return; }
+        Assert.Contains("does not match", provider.LastError);
+        Assert.NotNull(provider.LastColor);
+        output.WriteLine($"EXECUTED: {provider.LastError}");
+    }
+
+    [Fact]
+    public void Enabled_color_check_without_color_fails_preparation()
+    {
+        using var window = new TestWindow("AC Pixel unset");
+        var target = At(10, 10);
+        target.ColorCheckEnabled = true;
+        using var provider = new WindowCursorInputProvider(window.Handle, target);
+        Assert.Throws<AutoClicker.Core.Abstractions.InputPreparationException>(provider.Prepare);
+    }
+
+    [Fact]
+    public void Matching_color_clicks()
+    {
+        if (!Interactive) return;
+        var original = WindowManager.GetCursorPosition();
+        using var window = new TestWindow("AC Pixel match", 340, 340, 400, 300, topmost: true);
+        try
+        {
+            Thread.Sleep(250);
+            var screen = WindowManager.ClientToScreenPoint(window.Handle, new PixelPoint(60, 60))!.Value;
+            if (WindowManager.GetRootWindowFromPoint(screen) != window.Handle) { output.WriteLine("SKIPPED: test window covered"); return; }
+
+            var target = At(60, 60);
+            target.ColorCheckEnabled = true;
+            target.ColorCheckRgb = ScreenPixel.Read(screen);
+            target.ColorTolerance = 4;
+            using var provider = new WindowCursorInputProvider(window.Handle, target);
+            provider.Prepare();
+
+            Assert.Equal(ClickStatus.Ok, provider.Click(MouseButton.Left));
+            Assert.True(window.WaitFor(w => w.Count(WM_LBUTTONUP) >= 1), "window did not receive the click");
+            output.WriteLine("EXECUTED: click sent while the color matched");
         }
         finally
         {

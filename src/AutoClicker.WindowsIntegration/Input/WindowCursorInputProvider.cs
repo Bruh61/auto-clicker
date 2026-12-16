@@ -19,7 +19,8 @@ namespace AutoClicker.WindowsIntegration.Input;
 /// two events in the same instant, which some applications do not recognise as a click.
 /// <para>
 /// The point follows the window when it is moved or resized. A click is skipped (not sent elsewhere) while the window
-/// is minimized, the point lies outside its client area, or another window covers the point. The user's mouse is NOT
+/// is minimized, the point lies outside its client area, another window covers the point, or (with the color check)
+/// the screen color at the point does not match the captured color. The user's mouse is NOT
 /// independent while the engine runs: every click puts the cursor back.
 /// </para>
 /// </summary>
@@ -55,9 +56,16 @@ public sealed class WindowCursorInputProvider : IInputProvider
     /// <summary>True when the last click had to move the cursor back onto the click point.</summary>
     public bool LastClickMovedCursor { get; private set; }
 
+    /// <summary>Screen color (0xRRGGBB) read at the click point by the last color check; null when none was read.</summary>
+    public int? LastColor { get; private set; }
+
     public void Prepare()
     {
         if (!WindowManager.IsAlive(_root)) throw new InputPreparationException("The target window no longer exists.");
+        if (_target.ColorCheckEnabled && _target.ColorCheckRgb is null)
+        {
+            throw new InputPreparationException("The color check is enabled but no color was captured yet.");
+        }
     }
 
     public ClickStatus Click(MouseButton button)
@@ -133,6 +141,22 @@ public sealed class WindowCursorInputProvider : IInputProvider
         {
             LastError = "Another window covers the click point.";
             return ClickStatus.Skipped;
+        }
+
+        if (_target.ColorCheckEnabled && _target.ColorCheckRgb is { } reference)
+        {
+            LastColor = ScreenPixel.Read(screen);
+            if (LastColor is not { } actual)
+            {
+                LastError = "The screen color at the click point could not be read.";
+                return ClickStatus.Skipped;
+            }
+
+            if (!ColorCheck.Matches(actual, reference, _target.ColorTolerance))
+            {
+                LastError = $"Color {ColorCheck.ToHex(actual)} does not match {ColorCheck.ToHex(reference)} (tolerance {_target.ColorTolerance}).";
+                return ClickStatus.Skipped;
+            }
         }
 
         GetCursorPos(out var current);

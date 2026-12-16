@@ -152,6 +152,18 @@ public sealed class TargetSettings
     /// <summary>Send WM_MOUSEMOVE before each click (needed by controls with hover tracking).</summary>
     public bool SendMouseMove { get; set; } = true;
 
+    /// <summary>
+    /// Real-cursor method: click only while the screen color at the click point matches <see cref="ColorCheckRgb"/>
+    /// (for example a button that only appears at certain times).
+    /// </summary>
+    public bool ColorCheckEnabled { get; set; }
+
+    /// <summary>Reference color as 0xRRGGBB; null while no color was captured.</summary>
+    public int? ColorCheckRgb { get; set; }
+
+    /// <summary>Allowed difference per color channel (0–255).</summary>
+    public int ColorTolerance { get; set; } = ColorCheck.DefaultTolerance;
+
     public TargetSettings Clone()
     {
         var copy = (TargetSettings)MemberwiseClone();
@@ -166,6 +178,8 @@ public sealed class TargetSettings
         ClientY = Math.Clamp(ClientY, -32768, 32767);
         ReferenceWidth = Math.Max(0, ReferenceWidth);
         ReferenceHeight = Math.Max(0, ReferenceHeight);
+        if (ColorCheckRgb is < 0 or > 0xFFFFFF) ColorCheckRgb = null;
+        ColorTolerance = Math.Clamp(ColorTolerance, 0, 255);
     }
 
     /// <summary>Click position for the current client size.</summary>

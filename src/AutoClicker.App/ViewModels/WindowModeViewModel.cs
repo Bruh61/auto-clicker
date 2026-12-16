@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AutoClicker.App.Localization;
 using AutoClicker.App.Mvvm;
@@ -60,6 +61,12 @@ public sealed class WindowModeViewModel : ObservableObject
     private bool _testOk;
     private bool _refreshing;
     private bool _probeRunning;
+    private readonly DispatcherTimer _colorTimer;
+    private int? _liveColor;
+    private string _liveState = "";
+    private int _captureCountdown;
+    private string? _colorMessage;
+    private bool _colorMessageOk;
 
     public WindowModeViewModel(SettingsService settings, ClickerService clicker, WindowManager windows, PickerService picker, IAppLogger log)
     {
@@ -91,6 +98,11 @@ public sealed class WindowModeViewModel : ObservableObject
         _infoTimer.Tick += (_, _) => UpdateTarget(probe: true);
         _infoTimer.Start();
 
+        CaptureColorCommand = new AsyncRelayCommand(CaptureColorAsync, () => _target is not null && _captureCountdown == 0);
+        _colorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _colorTimer.Tick += (_, _) => UpdateLiveColor();
+        _colorTimer.Start();
+
         UpdateTarget();
         _ = RefreshAsync();
     }
@@ -105,6 +117,7 @@ public sealed class WindowModeViewModel : ObservableObject
     public ICommand PickCommand { get; }
     public ICommand TestClickCommand { get; }
     public ICommand ClearTargetCommand { get; }
+    public ICommand CaptureColorCommand { get; }
 
     public int WindowCount => _items.Count;
 
@@ -230,6 +243,78 @@ public sealed class WindowModeViewModel : ObservableObject
 
     public bool IsUiAutomation => T.Delivery == WindowDeliveryMethod.UiAutomation;
 
+    public bool IsRealCursor => T.Delivery == WindowDeliveryMethod.RealCursor;
+
+    // ------------------------------------------------------------------ Color check (real-cursor method)
+    public bool ColorCheckEnabled
+    {
+        get => T.ColorCheckEnabled;
+        set => Update(T.ColorCheckEnabled, value, v => T.ColorCheckEnabled = v);
+    }
+
+    public int ColorTolerance
+    {
+        get => T.ColorTolerance;
+        set => Update(T.ColorTolerance, Math.Clamp(value, 0, 255), v => T.ColorTolerance = v);
+    }
+
+    public bool HasSavedColor => T.ColorCheckRgb is not null;
+
+    public string SavedColorHex => T.ColorCheckRgb is { } c ? ColorCheck.ToHex(c) : "–";
+
+    public Brush? SavedColorBrush => T.ColorCheckRgb is { } c ? ToBrush(c) : null;
+
+    public string LiveColorHex => _liveColor is { } c ? ColorCheck.ToHex(c) : "–";
+
+    public Brush? LiveColorBrush => _liveColor is { } c ? ToBrush(c) : null;
+
+    /// <summary>ok | warn | error</summary>
+    public string LiveColorKind => _liveState switch
+    {
+        "match" => "ok",
+        "nomatch" => "error",
+        "off" or "" => "",
+        _ => "warn",
+    };
+
+    public string LiveColorStatus
+    {
+        get
+        {
+            var loc = Loc.Instance;
+            return _liveState switch
+            {
+                "" => loc["Color.State.NoTarget"],
+                "covered" => loc["Color.State.Covered"],
+                "minimized" => loc["Color.State.Minimized"],
+                "outside" => loc["Color.State.Outside"],
+                "unreadable" => loc["Color.State.Unreadable"],
+                "nosaved" => loc["Color.State.NoSaved"],
+                "off" => loc["Color.State.Off"],
+                "match" => loc.Format("Color.State.Match", Difference),
+                _ => loc.Format("Color.State.NoMatch", Difference),
+            };
+        }
+    }
+
+    public string CaptureButtonText => _captureCountdown > 0
+        ? Loc.Instance.Format("Color.CaptureIn", _captureCountdown)
+        : Loc.Instance["Color.Capture"];
+
+    public string? ColorMessage
+    {
+        get => _colorMessage;
+        private set => SetField(ref _colorMessage, value);
+    }
+
+    public bool ColorMessageOk
+    {
+        get => _colorMessageOk;
+        private set => SetField(ref _colorMessageOk, value);
+    }
+
+    private int Difference => _liveColor is { } live && T.ColorCheckRgb is { } saved ? ColorCheck.MaxChannelDifference(live, saved) : 0;
+
     public string? TestResult
     {
         get => _testResult;
@@ -319,6 +404,92 @@ public sealed class WindowModeViewModel : ObservableObject
             ? (element is null ? loc["Window.TestSent"] : loc.Format("Window.TestSentElement", element))
             : loc.Format("Window.TestFailed", loc[$"ClickStatus.{status}"], error ?? "");
         _log.Info(Category, $"Test click: {status} {error} {element}");
+    }
+
+    private async Task CaptureColorAsync()
+    {
+        ColorMessage = null;
+        try
+        {
+            for (var n = 3; n > 0; n--)
+            {
+                _captureCountdown = n;
+                OnPropertyChanged(nameof(CaptureButtonText));
+                CommandManager.InvalidateRequerySuggested();
+                await Task.Delay(1000);
+            }
+        }
+        finally
+        {
+            _captureCountdown = 0;
+            OnPropertyChanged(nameof(CaptureButtonText));
+            CommandManager.InvalidateRequerySuggested();
+        }
+
+        _target = _clicker.TargetHandle != 0 ? _windows.GetInfo(_clicker.TargetHandle) : null;
+        var (color, state) = ReadColorAtClickPoint();
+        if (color is not { } captured || state != "read")
+        {
+            ColorMessageOk = false;
+            ColorMessage = Loc.Instance.Format("Color.CaptureFailed", LiveStatusFor(state));
+            return;
+        }
+
+        T.ColorCheckRgb = captured;
+        T.ColorCheckEnabled = true;
+        _settings.MarkDirty();
+        ColorMessageOk = true;
+        ColorMessage = Loc.Instance.Format("Color.Captured", ColorCheck.ToHex(captured));
+        _log.Info(Category, $"Color captured: {ColorCheck.ToHex(captured)}");
+        UpdateLiveColor();
+        RefreshAll();
+    }
+
+    private void UpdateLiveColor()
+    {
+        if (!IsRealCursor) return;
+        var (color, state) = ReadColorAtClickPoint();
+        _liveColor = color;
+        _liveState = state != "read" ? state
+            : T.ColorCheckRgb is not { } saved ? "nosaved"
+            : !T.ColorCheckEnabled ? "off"
+            : ColorCheck.Matches(color!.Value, saved, T.ColorTolerance) ? "match" : "nomatch";
+
+        OnPropertyChanged(nameof(LiveColorHex));
+        OnPropertyChanged(nameof(LiveColorBrush));
+        OnPropertyChanged(nameof(LiveColorKind));
+        OnPropertyChanged(nameof(LiveColorStatus));
+    }
+
+    /// <summary>Reads the visible screen color at the click point of the target window. State: read | covered | minimized | outside | unreadable | "" (no target).</summary>
+    private (int? Color, string State) ReadColorAtClickPoint()
+    {
+        if (_target is null) return (null, "");
+        if (_target.IsMinimized) return (null, "minimized");
+
+        var point = T.ResolveClientPoint(_target.ClientWidth, _target.ClientHeight);
+        if (point.X < 0 || point.Y < 0 || point.X >= _target.ClientWidth || point.Y >= _target.ClientHeight) return (null, "outside");
+        if (WindowManager.ClientToScreenPoint(_target.Handle, point) is not { } screen) return (null, "unreadable");
+        if (WindowManager.GetRootWindowFromPoint(screen) != _target.Handle) return (null, "covered");
+
+        var color = ScreenPixel.Read(screen);
+        return color is null ? (null, "unreadable") : (color, "read");
+    }
+
+    private static string LiveStatusFor(string state) => state switch
+    {
+        "covered" => Loc.Instance["Color.State.Covered"],
+        "minimized" => Loc.Instance["Color.State.Minimized"],
+        "outside" => Loc.Instance["Color.State.Outside"],
+        "" => Loc.Instance["Color.State.NoTarget"],
+        _ => Loc.Instance["Color.State.Unreadable"],
+    };
+
+    private static Brush ToBrush(int rgb)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb((byte)ColorCheck.Red(rgb), (byte)ColorCheck.Green(rgb), (byte)ColorCheck.Blue(rgb)));
+        brush.Freeze();
+        return brush;
     }
 
     private void UpdateTarget(bool probe = false)

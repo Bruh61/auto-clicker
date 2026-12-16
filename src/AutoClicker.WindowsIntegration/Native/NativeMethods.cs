@@ -304,6 +304,18 @@ internal static unsafe partial class NativeMethods
     public static partial bool SetCursorPos(int x, int y);
 
     [LibraryImport("user32.dll")]
+    public static partial nint GetDC(nint hWnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int ReleaseDC(nint hWnd, nint hdc);
+
+    /// <summary>Returns COLORREF 0x00BBGGRR, or <see cref="CLR_INVALID"/> when the point is outside the clip region.</summary>
+    [LibraryImport("gdi32.dll")]
+    public static partial uint GetPixel(nint hdc, int x, int y);
+
+    public const uint CLR_INVALID = 0xFFFFFFFF;
+
+    [LibraryImport("user32.dll")]
     public static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll", SetLastError = true)]
