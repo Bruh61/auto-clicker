@@ -83,7 +83,7 @@ public static class Strings
 
         // Dashboard
         ["Dashboard.HotkeyHint"] = "Hotkey:",
-        ["Dashboard.GlobalWarning"] = "Global Mode nutzt die echte Systemmaus. Während des Klickens ist deine Maus nicht unabhängig bedienbar – stoppe per Hotkey.",
+        ["Dashboard.GlobalWarning"] = "Dieser Modus nutzt die echte Systemmaus. Während des Klickens ist deine Maus nicht unabhängig bedienbar – stoppe per Hotkey.",
         ["Dashboard.WindowInfo"] = "Window Mode klickt direkt im Zielfenster. Deine echte Maus bleibt frei bedienbar.",
         ["Dashboard.ActualCps"] = "GEMESSENE KLICKS PRO SEKUNDE",
         ["Dashboard.Target"] = "ZIEL",
@@ -197,6 +197,8 @@ public static class Strings
         ["Delivery.SendMessage"] = "Fensternachrichten (synchron)",
         ["Delivery.SendMessage.Desc"] = "Wartet, bis das Ziel jeden Klick verarbeitet hat (SendMessage). Kein Rückstau, Rate passt sich dem Ziel an.",
         ["Delivery.UiAutomation"] = "UI Automation",
+        ["Delivery.RealCursor"] = "Echte Maus am Klickpunkt",
+        ["Delivery.RealCursor.Desc"] = "Prüft vor jedem Klick, ob der Mauszeiger auf dem Klickpunkt im Fenster steht, und setzt ihn sonst automatisch dorthin. Klickt dann wie die echte Maus – funktioniert auch bei Programmen, die Fensternachrichten ignorieren. Deine Maus ist währenddessen nicht frei; ist der Punkt verdeckt oder das Fenster minimiert, wird der Klick ausgelassen.",
         ["Delivery.UiAutomation.Desc"] = "Löst die Aktion des Bedienelements aus (Button, Checkbox, Listeneintrag). Funktioniert auch bei verdeckten Fenstern; nur linke Taste, keine Koordinaten-Klicks.",
         ["Window.SendMove"] = "Mausbewegung mitsenden",
         ["Window.SendMoveHint"] = "Sendet vor jedem Klick eine Mausbewegung an die Position. Nötig für Elemente mit Hover-Effekt.",
@@ -387,7 +389,7 @@ public static class Strings
         ["ClickStatus.Failed"] = "failed",
 
         ["Dashboard.HotkeyHint"] = "Hotkey:",
-        ["Dashboard.GlobalWarning"] = "Global Mode uses the real system mouse. While clicking, your mouse is NOT independent – stop with the hotkey.",
+        ["Dashboard.GlobalWarning"] = "This mode uses the real system mouse. While clicking, your mouse is NOT independent – stop with the hotkey.",
         ["Dashboard.WindowInfo"] = "Window Mode clicks directly inside the target window. Your real mouse stays free to use.",
         ["Dashboard.ActualCps"] = "MEASURED CLICKS PER SECOND",
         ["Dashboard.Target"] = "TARGET",
@@ -498,6 +500,8 @@ public static class Strings
         ["Delivery.SendMessage"] = "Window messages (synchronous)",
         ["Delivery.SendMessage.Desc"] = "Waits until the target processed each click (SendMessage). No backlog, the rate adapts to the target.",
         ["Delivery.UiAutomation"] = "UI Automation",
+        ["Delivery.RealCursor"] = "Real mouse at click point",
+        ["Delivery.RealCursor.Desc"] = "Checks before every click whether the cursor is on the click point inside the window and moves it there if not. Then clicks like the real mouse – also works with programs that ignore window messages. Your mouse is not free meanwhile; while the point is covered or the window is minimized, clicks are skipped.",
         ["Delivery.UiAutomation.Desc"] = "Triggers the control's own action (button, checkbox, list item). Works even for covered windows; left button only, no coordinate clicks.",
         ["Window.SendMove"] = "Send mouse movement",
         ["Window.SendMoveHint"] = "Sends a mouse move to the position before each click. Needed for elements with hover effects.",

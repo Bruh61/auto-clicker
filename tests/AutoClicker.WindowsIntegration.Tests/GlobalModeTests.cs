@@ -10,6 +10,7 @@ namespace AutoClicker.WindowsIntegration.Tests;
 /// AUTOCLICKER_INTERACTIVE_TESTS=1, and they only click after verifying that the topmost window under the target
 /// point is the test window itself. The cursor position is restored afterwards.
 /// </summary>
+[Collection(DesktopCollection.Name)]
 public class GlobalModeTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static bool Enabled => Environment.GetEnvironmentVariable("AUTOCLICKER_INTERACTIVE_TESTS") == "1";
@@ -67,4 +68,14 @@ public class GlobalModeTests(Xunit.Abstractions.ITestOutputHelper output)
             SetCursorPos(original.X, original.Y);
         }
     }
+}
+
+/// <summary>
+/// Tests that place topmost windows or move the real cursor run one after another, so they cannot cover or
+/// disturb each other.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class DesktopCollection
+{
+    public const string Name = "Desktop";
 }

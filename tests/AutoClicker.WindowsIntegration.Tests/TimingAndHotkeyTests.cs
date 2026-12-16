@@ -7,6 +7,7 @@ using AutoClicker.WindowsIntegration.Timing;
 
 namespace AutoClicker.WindowsIntegration.Tests;
 
+[Collection(DesktopCollection.Name)]
 public class TimingTests
 {
     [Theory]

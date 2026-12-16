@@ -131,14 +131,14 @@
                         </TextBlock>
 
                         <Border Style="{StaticResource WarningCallout}" Margin="0,16,0,0"
-                                Visibility="{Binding Engine.InputMode, Converter={StaticResource EnumVis}, ConverterParameter=Global}">
+                                Visibility="{Binding UsesRealMouse, Converter={StaticResource BoolVis}}">
                             <DockPanel>
                                 <Path Data="{StaticResource IconWarning}" Fill="{StaticResource WarningBrush}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,10,0" />
                                 <TextBlock Text="{l:Tr Dashboard.GlobalWarning}" Style="{StaticResource Hint}" Foreground="{StaticResource TextBrush}" />
                             </DockPanel>
                         </Border>
                         <Border Style="{StaticResource InfoCallout}" Margin="0,16,0,0"
-                                Visibility="{Binding Engine.InputMode, Converter={StaticResource EnumVis}, ConverterParameter=Window}">
+                                Visibility="{Binding UsesRealMouse, Converter={StaticResource BoolVisInv}}">
                             <DockPanel>
                                 <Path Data="{StaticResource IconInfo}" Fill="{StaticResource AccentBrush}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,10,0" />
                                 <TextBlock Text="{l:Tr Dashboard.WindowInfo}" Style="{StaticResource Hint}" Foreground="{StaticResource TextBrush}" />

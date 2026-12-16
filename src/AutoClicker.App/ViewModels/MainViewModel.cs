@@ -1,3 +1,4 @@
+using AutoClicker.Core.Abstractions;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AutoClicker.App.Localization;
@@ -49,6 +50,9 @@ public sealed class MainViewModel : ObservableObject
             Notification = null;
         };
 
+        engine.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(EngineViewModel.InputMode) or null or "") OnPropertyChanged(nameof(UsesRealMouse)); };
+        window.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(WindowModeViewModel.SelectedDelivery) or null or "") OnPropertyChanged(nameof(UsesRealMouse)); };
+
         clicker.Message += (_, m) => Show(m);
         clicker.EngineStateChanged += (_, e) => OnEngineState(e);
         profiles.ProfileApplied += (_, _) => RefreshEverything();
@@ -57,6 +61,10 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public StatusViewModel Status { get; }
+
+    /// <summary>True when clicking takes over the real mouse (Global Mode, or Window Mode with the real-cursor method).</summary>
+    public bool UsesRealMouse => Engine.InputMode == InputMode.Global ||
+                                 _clicker.Settings.Target.Delivery == WindowDeliveryMethod.RealCursor;
     public EngineViewModel Engine { get; }
     public WindowModeViewModel Window { get; }
     public ProfilesViewModel Profiles { get; }

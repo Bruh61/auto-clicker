@@ -16,6 +16,7 @@ public static class InputProviderFactory
     {
         WindowDeliveryMethod.SendMessage => new WindowMessageInputProvider(window, target, synchronous: true),
         WindowDeliveryMethod.UiAutomation => new UiAutomationInputProvider(window, target, button),
+        WindowDeliveryMethod.RealCursor => new WindowCursorInputProvider(window, target),
         _ => new WindowMessageInputProvider(window, target, synchronous: false),
     };
 }
